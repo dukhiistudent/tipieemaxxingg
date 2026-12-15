@@ -154,7 +154,7 @@
     { name: "Tier 4", color: "#fbbf24" }, { name: "Tier 5", color: "#34d399" }, { name: "Tier 6", color: "#f472b6" },
   ];
   if (/[?&]embed/.test(location.search)) document.body.classList.add("embed");
-  const N = 4, TOP = PIECES.length - 1, SPAWN_EVERY = 2, LAG = 2, START = 8;
+  const N = 4, TOP = PIECES.length - 1, SPAWN_EVERY = 2, LAG = 3, START = 8, P_UP = 0.3;   // moderate: spawns alternate 2 moves, 1 move
   const $ = (id) => document.getElementById(id);
   const board = $("board"), cellsEl = $("cells"), layer = $("layer");
   if (window.GAME_TITLE) document.title = window.GAME_TITLE;
@@ -282,7 +282,7 @@
 
   // ---------- state ----------
   let grid = [], tiles = new Set(), next = 0, score = 0, best = 0, highest = 0,
-      movesToSpawn = SPAWN_EVERY, busy = false, over = false, selected = -1, uid = 0;
+      movesToSpawn = SPAWN_EVERY, spawns = 0, busy = false, over = false, selected = -1, uid = 0;
   const rc = (i) => [Math.floor(i / N), i % N];
   const idx = (r, c) => r * N + c;
   function loadBest() { try { return +localStorage.getItem("tipiee-best") || 0; } catch (e) { return 0; } }
@@ -308,7 +308,7 @@
   // new pieces follow her up the ladder: they're always one of the 2 levels just below her best
   function rollNext() {
     const base = Math.max(0, highest - LAG);
-    if (highest >= 2 && Math.random() < 0.22) return Math.min(base + 1, highest - 1);
+    if (highest >= 2 && Math.random() < P_UP) return Math.min(base + 1, highest - 1);
     return base;
   }
   // pieces left too far behind "graduate" off the board, so it never clogs up
@@ -332,7 +332,7 @@
     shuffleMiddle();
     tiles.forEach((t) => t.el.remove()); tiles.clear();
     grid = new Array(N * N).fill(null);
-    score = 0; highest = 0; over = false; busy = false; pending = null; movesToSpawn = SPAWN_EVERY; best = loadBest();
+    score = 0; highest = 0; over = false; busy = false; pending = null; spawns = 0; movesToSpawn = SPAWN_EVERY; best = loadBest();
     cellsEl.textContent = "";
     for (let i = 0; i < N * N; i++) { const d = document.createElement("div"); d.className = "cell"; cellsEl.appendChild(d); }
     const start = [...Array(N * N).keys()].sort(() => Math.random() - 0.5).slice(0, START);
@@ -422,10 +422,10 @@
       movesToSpawn--;
       const empties = grid.map((t, i) => (t ? -1 : i)).filter((i) => i >= 0);
       const count = N * N - empties.length;
-      // a new piece fades in every SPAWN_EVERY moves (every move if the board is nearly empty)
+      // a new piece fades in after 2 moves, then 1, then 2... (every move if the board is nearly empty)
       if (empties.length && (movesToSpawn <= 0 || count < 3)) {
         makeTile(next, empties[Math.floor(Math.random() * empties.length)], true); sfx.spawn(next);
-        next = rollNext(); movesToSpawn = SPAWN_EVERY;
+        next = rollNext(); spawns++; movesToSpawn = spawns % 2 ? 1 : SPAWN_EVERY;
       }
       showNext(); busy = false; soundedThisMove = false;
       if (!hasMoves()) { pending = null; gameOver(); return; }
